@@ -1,0 +1,17 @@
+{
+  "name": "whatsagent",
+  "version": "1.0.0",
+  "description": "Offline-first WhatsApp agent that categorizes messages into Personal, Advertising, and Important, separates them on WhatsApp, and notifies you.",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.26.0",
+    "ws": "^8.18.0"
+  }
+}

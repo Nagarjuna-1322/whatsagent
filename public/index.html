@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhatsAgent · Inbox</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="app" hidden>
+<aside><div class="brand"><span class="logo"></span>WhatsAgent</div>
+<nav id="nav"></nav>
+<div class="tools"><small>Agent tools</small><button id="rules">Automation rules</button><button id="test">Test classifier</button><button id="settings">Settings</button></div>
+<button id="profile"></button></aside>
+<main>
+<header><button id="menu" aria-label="Toggle menu"></button><h1>Inbox</h1>
+<label class="search"><input type="search" id="q" placeholder="Search messages" aria-label="Search messages"></label>
+<button id="status"></button></header>
+<div class="wrap">
+<section id="brief"><small id="day"></small><h2 id="summary"></h2><button id="review"></button></section>
+<div class="toolbar"><h2 id="title"></h2><button id="add" class="end outline">+ Add message</button><button id="sort"></button></div>
+<div class="split"><div id="list"></div><article id="detail"></article></div>
+</div></main></div>
+<dialog id="modal"></dialog><div role="status" hidden id="toast"></div>
+<script src="classifier.js"></script><script src="app.js"></script></body></html>
