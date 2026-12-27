@@ -7,7 +7,8 @@ const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'hosted-wa-'))
 after(()=>fs.rmSync(dir,{recursive:true,force:true}))
 process.env.WA_DATA_DIR=dir
 process.env.WA_BACKEND_ORIGIN='https://192.0.2.1'
-const origin=process.env.WA_FRONTEND_ORIGIN='https://preview.example.org'
+const stable=process.env.WA_FRONTEND_ORIGIN='https://preview.example.org'
+const origin=process.env.WA_DEPLOYMENT_ORIGIN='https://version--app.amplify.app'
 const {AgentManager, WhatsAppAgent}=require('../src/whatsapp-agent')
 const {createServer}=require('../src/server')
 const auth=require('../src/auth')
@@ -32,6 +33,8 @@ test('hosted login, browser origin checks, credentialed socket and sign out',asy
   assert.equal((await request('login','POST',{origin:'https://evil.example'})).statusCode,403)
   assert.equal((await request('login','POST',{'x-forwarded-proto':'http'})).statusCode,403)
   assert.equal((await request('login','OPTIONS')).statusCode,204)
+  assert.equal((await request('login','OPTIONS',{origin:stable})).headers['access-control-allow-origin'],stable)
+  assert.equal((await request('login','OPTIONS',{origin:'https://other--app.amplify.app'})).statusCode,403)
   const login=await request('login')
   assert.equal(login.headers['access-control-allow-origin'],origin)
   const session=login.headers['set-cookie'][0]

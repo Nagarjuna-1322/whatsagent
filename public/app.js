@@ -325,7 +325,9 @@ $('test').onclick=test
 $('status').onclick=connection
 $('q').oninput=()=>{document.querySelector('.split').classList.remove('reading');render()}
 $('sort').onclick=()=>{reverse=!reverse;selected=null;render()}
-if(demo)start({name:'Alex Morgan'})
+const frontend=document.querySelector('meta[name="frontend"]')?.content
+if(frontend && location.origin!==frontend) location.replace(frontend+'/'+location.hash)
+else if(demo)start({name:'Alex Morgan'})
 else api('auth/me').then(r=>start(r.user)).catch(err=>{
  if(hosted && err.message!=='Not signed in'){
    show('Server unavailable','<p>Check the backend connection and HTTPS certificate, then reload.</p><button id="retry">Retry</button>',true)

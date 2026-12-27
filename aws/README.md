@@ -8,13 +8,14 @@ Amplify Gen 3 hosts the browser files. Its hosting service does not accept WebSo
 2. From the repository root, build the five public assets with the stack's PublicIP. The frontend build needs Node 24 and no npm install. With PowerShell and your own allocated IP replacing the placeholder, run
 
 ~~~powershell
+$env:WA_FRONTEND_ORIGIN = 'https://<stable-preview-host>' # omit only before the first preview URL exists
 $env:WA_BACKEND_ORIGIN = 'https://<PublicIP>'
 npm run build
 aws amplifygen3 deploy --profile whatsagent --region ap-southeast-2 --app whatsagent --env preview --prebuilt dist
 aws amplifygen3 env get --profile whatsagent --region ap-southeast-2 --app whatsagent --env preview
 ~~~
 
-3. On a fresh Debian 13 server, as admin, transfer a reviewed checkout or only src, public, package.json, package-lock.json and aws. Never copy data, browser profiles, .env or node_modules. From that directory, run the following using the **stable preview environment URL** without a trailing slash. Only that origin and the server itself are trusted.
+3. On a fresh Debian 13 server, as admin, transfer a reviewed checkout or only src, public, package.json, package-lock.json and aws. Never copy data, browser profiles, .env or node_modules. From that directory, run the following using the **stable preview environment URL** without a trailing slash. The built client redirects version-specific URLs to WA_FRONTEND_ORIGIN. For a previously published client without that redirect, add its exact HTTPS origin as WA_DEPLOYMENT_ORIGIN in /etc/whatsagent.env and restart whatsagent. Remove it when the old link is retired.
 
 ~~~sh
 sudo bash aws/install.sh <PublicIP> https://<preview-host>

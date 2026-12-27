@@ -15,7 +15,11 @@ function httpsOrigin(value) {
 function createServer(agentManager, port = process.env.PORT || 3847) {
   const hosted = Boolean(process.env.WA_DATA_DIR);
   const backend = hosted && httpsOrigin(process.env.WA_BACKEND_ORIGIN);
-  const frontend = hosted && httpsOrigin(process.env.WA_FRONTEND_ORIGIN);
+  const frontends = new Set();
+  if (hosted) {
+    frontends.add(httpsOrigin(process.env.WA_FRONTEND_ORIGIN));
+    if (process.env.WA_DEPLOYMENT_ORIGIN) frontends.add(httpsOrigin(process.env.WA_DEPLOYMENT_ORIGIN));
+  }
   const COOKIE_NAME = hosted ? '__Host-wa_session' : 'wa_session';
   const cookieFlags = 'HttpOnly; Path=/; ' + (hosted ? 'Secure; SameSite=None; Partitioned' : 'SameSite=Lax');
   const app = express();
@@ -27,7 +31,7 @@ function createServer(agentManager, port = process.env.PORT || 3847) {
       const origin = req.headers.origin;
       if (req.headers['x-forwarded-proto'] !== 'https' || req.headers.host !== new URL(backend).host) return false;
       if (!origin) return !req.headers.upgrade && ['GET', 'HEAD'].includes(req.method);
-      return origin === frontend || origin === backend;
+      return frontends.has(origin) || origin === backend;
     }
     const host = req.headers.host;
     return /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host) &&
@@ -35,9 +39,9 @@ function createServer(agentManager, port = process.env.PORT || 3847) {
   }
   app.use((req,res,next) => {
     if (!allowed(req)) return res.sendStatus(403);
-    if (hosted && req.headers.origin === frontend) {
+    if (hosted && frontends.has(req.headers.origin)) {
       res.vary('Origin');
-      res.set('Access-Control-Allow-Origin', frontend);
+      res.set('Access-Control-Allow-Origin', req.headers.origin);
       res.set('Access-Control-Allow-Credentials', 'true');
       res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH');
       res.set('Access-Control-Allow-Headers', 'Content-Type');
