@@ -1,5 +1,7 @@
 # WhatsAgent
 
+For the live hosted version, see [AWS preview setup](aws/README.md). Never upload a Windows working directory containing user data or linked-device profiles.
+
 A local inbox for sorting messages by priority. The daily brief counts unfinished important messages across the retained history. Saved and Done are local labels. They do not mark messages read on WhatsApp.
 
 ## Start on Windows

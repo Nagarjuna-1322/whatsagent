@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const USERS_DATA_DIR = path.join(process.env.WA_TEST_DATA || path.join(__dirname, '..', 'data'), 'users');
+const USERS_DATA_DIR = path.join(process.env.WA_TEST_DATA || process.env.WA_DATA_DIR || path.join(__dirname, '..', 'data'), 'users');
 
 const DEFAULT_RULES = {
   vipContacts: [],

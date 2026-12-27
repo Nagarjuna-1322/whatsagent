@@ -4,6 +4,7 @@
   "description": "Offline-first WhatsApp agent that categorizes messages into Personal, Advertising, and Important, separates them on WhatsApp, and notifies you.",
   "main": "src/index.js",
   "scripts": {
+    "build": "node build.js",
     "start": "node src/index.js",
     "test": "node --test test/*.test.js"
   },

@@ -6,22 +6,45 @@ const store = require('./store');
 const auth = require('./auth');
 const { OfflineClassifier } = require('./classifier');
 
-const COOKIE_NAME = 'wa_session';
+function httpsOrigin(value) {
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || url.origin !== value) throw Error('Expected an exact HTTPS origin');
+  return url.origin;
+}
 
 function createServer(agentManager, port = process.env.PORT || 3847) {
+  const hosted = Boolean(process.env.WA_DATA_DIR);
+  const backend = hosted && httpsOrigin(process.env.WA_BACKEND_ORIGIN);
+  const frontend = hosted && httpsOrigin(process.env.WA_FRONTEND_ORIGIN);
+  const COOKIE_NAME = hosted ? '__Host-wa_session' : 'wa_session';
+  const cookieFlags = 'HttpOnly; Path=/; ' + (hosted ? 'Secure; SameSite=None; Partitioned' : 'SameSite=Lax');
   const app = express();
   const classifier = new OfflineClassifier();
 
   app.disable('x-powered-by');
-  function local(req) {
+  function allowed(req) {
+    if (hosted) {
+      const origin = req.headers.origin;
+      if (req.headers['x-forwarded-proto'] !== 'https' || req.headers.host !== new URL(backend).host) return false;
+      if (!origin) return !req.headers.upgrade && ['GET', 'HEAD'].includes(req.method);
+      return origin === frontend || origin === backend;
+    }
     const host = req.headers.host;
     return /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host) &&
       (!req.headers.origin || req.headers.origin === 'http://' + host);
   }
   app.use((req,res,next) => {
-    if (!local(req)) return res.sendStatus(403);
+    if (!allowed(req)) return res.sendStatus(403);
+    if (hosted && req.headers.origin === frontend) {
+      res.vary('Origin');
+      res.set('Access-Control-Allow-Origin', frontend);
+      res.set('Access-Control-Allow-Credentials', 'true');
+      res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH');
+      res.set('Access-Control-Allow-Headers', 'Content-Type');
+      if (req.method === 'OPTIONS') return res.sendStatus(204);
+    }
     res.set('Cache-Control','no-store');
-    res.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
+    res.set('Content-Security-Policy', "default-src 'self'; connect-src 'self' " + (hosted ? backend.replace('https:', 'wss:') : "ws://localhost:* ws://127.0.0.1:*") + "; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
     next();
   });
   app.use(express.json());
@@ -47,13 +70,14 @@ function createServer(agentManager, port = process.env.PORT || 3847) {
     const token = auth.createSessionToken(user);
     res.setHeader(
       'Set-Cookie',
-      `${COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${7 * 24 * 3600}`
+      `${COOKIE_NAME}=${encodeURIComponent(token)}; ${cookieFlags}; Max-Age=${7 * 24 * 3600}`
     );
   }
 
   // --- Auth Routes ---
   app.post('/api/auth/register', (req, res) => {
     try {
+      if (hosted) return res.status(403).json({error:'Registration is disabled on this server'});
       const user = auth.registerUser(req.body || {});
       setSessionCookie(res, user);
 
@@ -77,7 +101,7 @@ function createServer(agentManager, port = process.env.PORT || 3847) {
   app.post('/api/auth/logout', (req, res) => {
     const token = auth.parseCookies(req.headers.cookie)[COOKIE_NAME];
     for (const ws of wss.clients) if (ws.token === token) ws.close(4001);
-    res.setHeader('Set-Cookie', `${COOKIE_NAME}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`);
+    res.setHeader('Set-Cookie', `${COOKIE_NAME}=; ${cookieFlags}; Max-Age=0`);
     res.json({ ok: true });
   });
 
@@ -172,7 +196,15 @@ function createServer(agentManager, port = process.env.PORT || 3847) {
   // --- WebSocket per authenticated user ---
   app.use((err,req,res,next) => res.status(err.status || 500).json({error:'Unable to process request. Check input and local storage.'}));
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, maxPayload:1024, verifyClient: ({req}) => local(req) });
+  const wss = new WebSocketServer({ server, maxPayload:1024, verifyClient: ({req}) => allowed(req) });
+  // Keep quiet inboxes connected through the reverse proxy's idle timeout.
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (ws.alive === false) ws.terminate();
+      else { ws.alive = false; ws.ping(); }
+    }
+  }, 30000);
+  server.on('close', () => clearInterval(heartbeat));
   const userSockets = new Map(); // userId -> Set<ws>
 
   function broadcastToUser(userId, data) {
@@ -193,6 +225,7 @@ function createServer(agentManager, port = process.env.PORT || 3847) {
       return;
     }
 
+    ws.on('pong', () => { ws.alive = true; });
     ws.token = cookies[COOKIE_NAME];
     ws.on('error', () => ws.terminate());
     const expiry = setTimeout(() => ws.close(4001), payload.exp - Date.now());

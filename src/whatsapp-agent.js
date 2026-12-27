@@ -15,7 +15,8 @@ const GROUP_NAMES = {
 
 const BOT_PREFIX = '[WhatsAgent]';
 // Keep Chromium profile paths short enough for Windows file operations.
-const AUTH_DIR = process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'WhatsAgent') : path.join(__dirname, '..', '.wwebjs_auth');
+const AUTH_DIR = process.env.WA_DATA_DIR ? path.join(process.env.WA_DATA_DIR, 'profiles')
+  : process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'WhatsAgent') : path.join(__dirname, '..', '.wwebjs_auth');
 
 // Chrome locks the active profile on Windows. Reset removes it after browser shutdown.
 class DeviceAuth extends LocalAuth {
@@ -114,7 +115,7 @@ class WhatsAppAgent extends EventEmitter {
       this.lastQrDataUrl = null;
       this.selfJid = this.client.info?.wid?._serialized || null;
       this.displayName = this.client.info?.pushname || this.selfJid;
-      console.log(`[WhatsAgent:${this.userId}] Ready as ${this.displayName}`);
+      console.log(`[WhatsAgent:${this.userId}] Ready`);
       this.emit('status', this.getStatusPayload());
     });
 
@@ -312,6 +313,22 @@ class AgentManager extends EventEmitter {
     this.resetting = new Map();
   }
 
+  restore() {
+    if (!process.env.WA_DATA_DIR || !fs.existsSync(AUTH_DIR)) return;
+    for (const dir of fs.readdirSync(AUTH_DIR)) {
+      const id = /^session-(u_[a-f0-9]{16})_v0$/.exec(dir)?.[1];
+      if (id && fs.existsSync(path.join(AUTH_DIR, dir, 'linked'))) this.getOrStartAgent(id);
+    }
+  }
+
+  async shutdown() {
+    await Promise.all([...this.agents.values()].map(async agent => {
+      agent.destroyed = true;
+      // Closing Chromium preserves LocalAuth. Explicit reset logs out and removes it.
+      if (agent.client.pupBrowser) await agent.client.destroy();
+    }));
+  }
+
   getAgent(userId) {
     return this.agents.get(userId) || null;
   }
@@ -329,6 +346,9 @@ class AgentManager extends EventEmitter {
 
   _wireAgent(userId, agent) {
     agent.on('status', (payload) => {
+      if (process.env.WA_DATA_DIR && payload.status === 'ready') {
+        fs.writeFileSync(path.join(AUTH_DIR, 'session-' + agent.clientId, 'linked'), '');
+      }
       this.emit('user_status', { userId, payload });
     });
     agent.on('message_classified', (entry) => {

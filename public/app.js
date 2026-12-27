@@ -34,6 +34,8 @@ const sample = [
  ['Book Corner','Buy one get one free this weekend. Shop now!',235],
  ['Dev Patel','Are you free this weekend?',288]
 ]
+const backend = document.querySelector('meta[name="backend"]')?.content || location.origin
+const hosted = location.protocol === 'https:' || backend !== location.origin
 const demo = location.protocol === 'file:' || location.hash === '#demo'
 const model = new OfflineClassifier()
 let user, rules, messages = [], folder = 'inbox', selected, reverse=false, status={}, socket, timer
@@ -59,7 +61,7 @@ function show(title,html,locked=false){
  modal.scrollTop=0
 }
 async function api(path,method='GET',body){
- const res=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ const res=await fetch(backend+'/api/'+path,{method,credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
  const result=await res.json()
  if(!res.ok) throw Error(result.error || 'Request failed')
  return result
@@ -68,12 +70,12 @@ window.addEventListener('unhandledrejection',e=>notice(e.reason.message))
 function auth(register=false){
  show('',`<div class="brand"><span class="logo">${icon('logo')}</span>WhatsAgent</div>
  <h2>${register?'Create a local account':'Welcome back'}</h2>
- <p>Organize your WhatsApp messages on this computer.</p>
+ <p>${hosted?'Sign in with your server account.':'Organize your WhatsApp messages on this computer.'}</p>
  <form id="auth">${register?'<label>Name<input name="name" required minlength="2" maxlength="80" autocomplete="name"></label>':''}
  <label>Email<input name="email" type="email" required autocomplete="username"></label>
  <label>Password<input name="password" type="password" required minlength="${register?8:6}" autocomplete="${register?'new':'current'}-password"></label>
  <button class="primary">${register?'Create account':'Sign in'}</button></form>
- <button id="switch">${register?'Sign in instead':'Create local account'}</button>
+ <button id="switch" ${hosted?'hidden':''}>${register?'Sign in instead':'Create local account'}</button>
  <button class="outline" id="demo">Explore sample inbox ${icon('arrow')}</button>`,true)
  $('demo').onclick=()=>{location.hash='demo';location.reload()}
  $('switch').onclick=()=>auth(!register)
@@ -83,6 +85,14 @@ function auth(register=false){
    btn.disabled=true
    try {
      const data=await api('auth/'+(register?'register':'login'),'POST',Object.fromEntries(new FormData(e.target)))
+     if(hosted){
+       try { await api('auth/me') }
+       catch {
+         show('Session unavailable','<p>Your browser could not keep the session. Sign in directly on your server.</p><a id="direct">Open WhatsAgent</a>')
+         $('direct').href=backend
+         return
+       }
+     }
      await start(data.user)
    } finally {btn.disabled=false}
  }
@@ -185,7 +195,7 @@ function editRules(){
  }
 }
 function addMessage(){
- show('Add message','<p>Paste a message to classify and save it locally. This won’t trigger WhatsApp actions.</p><form id="manual"><label>Sender<input name="senderName" maxlength="100" placeholder="Name or number"></label><label>Message<textarea name="text" required maxlength="6000" rows="5"></textarea></label><button class="primary">Add to inbox</button></form>')
+ show('Add message','<p>Paste a message to classify and save it in your inbox. This won’t trigger WhatsApp actions.</p><form id="manual"><label>Sender<input name="senderName" maxlength="100" placeholder="Name or number"></label><label>Message<textarea name="text" required maxlength="6000" rows="5"></textarea></label><button class="primary">Add to inbox</button></form>')
  $('manual').onsubmit=async e=>{
    e.preventDefault()
    const input=Object.fromEntries(new FormData(e.target))
@@ -212,9 +222,9 @@ function test(){
  }
 }
 function settings(){
- show('Settings',`<p>${demo?'Sample messages only. Changes reset when you reload.':esc(user.email)+' · Messages are stored locally. Signing out keeps the agent running.'}</p>
+ show('Settings',`<p>${demo?'Sample messages only. Changes reset when you reload.':esc(user.email)+' · Messages are stored on the server. Signing out keeps the agent running.'}</p>
  <button id="link" class="outline">${demo?'About this demo':'WhatsApp connection'}</button>
- <button id="clear" class="danger">Clear local history</button>
+ <button id="clear" class="danger">Clear inbox history</button>
  <button id="exit" class="primary">${demo?'Exit demo':'Sign out'}</button>`)
  $('link').onclick=connection
  $('exit').onclick=async()=>{
@@ -222,7 +232,7 @@ function settings(){
    else {await api('auth/logout','POST');location.reload()}
  }
  $('clear').onclick=async()=>{
-   if(!confirm('Delete all local messages, including Saved and Done? WhatsApp chats will remain unchanged.'))return
+   if(!confirm('Delete all inbox messages, including Saved and Done? WhatsApp chats will remain unchanged.'))return
    if(!demo)await api('messages/clear','POST')
    messages=[]
    modal.close()
@@ -231,19 +241,19 @@ function settings(){
 }
 function connection(){
  if(demo){
-   show('Demo inbox','<p>These are fictional messages. Try sorting them, saving one or testing a rule. To link WhatsApp, open the local app and create an account.</p><button id="open" class="primary">Open local app</button>')
+   show('Demo inbox','<p>These are fictional messages. Try sorting them, saving one or testing a rule. To link WhatsApp, sign in to the live app.</p><button id="open" class="primary">Open live app</button>')
    $('open').onclick=()=>location.href=location.protocol==='file:'?'http://127.0.0.1:3847':location.pathname
    return
  }
  if(status.status==='idle'||status.status==='offline'){
-   show('Link WhatsApp','<p>Start the unofficial WhatsApp Web connector only if you accept the risk of account restrictions. Message history is stored as plain text on this computer. Keep the server running and reconnect after each restart.</p><button class="primary" id="begin">Start connection</button>')
+   show('Link WhatsApp','<p>Start the unofficial WhatsApp Web connector only if you accept the risk of account restrictions. Message history is stored as plain text on the server. Keep the server running.</p><button class="primary" id="begin">Start connection</button>')
    $('begin').onclick=async()=>{update(await api('whatsapp/connect','POST'));connection()}
    return
  }
  const ready=status.status==='ready'
  show('WhatsApp connection',`<div id="linkpanel"><p>${esc(status.status==='disconnected'?'Could not connect. Check your internet and Chrome, then retry. You can still add messages manually.':status.displayName||$('status').textContent)}</p>
  ${status.qrDataUrl?`<img alt="WhatsApp linking QR" src="${esc(status.qrDataUrl)}"><p>In WhatsApp, open Linked devices → Link a device and scan this private code.</p>`:''}
- <p class="sub">This unofficial connector may put your account at risk. The latest 500 messages are stored as plain text on this PC.</p>
+ <p class="sub">This unofficial connector may put your account at risk. The latest 500 messages are stored as plain text on the server.</p>
  ${ready?'<button id="sync" class="primary">Sync recent chats</button>':''}
  ${status.status==='initializing'||status.status==='authenticated'?'':'<button id="reset" class="outline">Reset session and get new QR</button>'}</div>`)
  if($('sync'))$('sync').onclick=async e=>{
@@ -256,7 +266,7 @@ function connection(){
    }finally{b.disabled=false;b.textContent='Sync recent chats'}
  }
  if($('reset'))$('reset').onclick=async()=>{
-   if(!confirm('Remove this local WhatsApp session? Verify disconnection on your phone under Linked devices.'))return
+   if(!confirm('Remove this WhatsApp session? Verify disconnection on your phone under Linked devices.'))return
    update(await api('whatsapp/reset','POST'))
  }
 }
@@ -267,7 +277,7 @@ function update(s){
  if(modal.open&&$('linkpanel'))connection()
 }
 function connect(){
- socket=new WebSocket('ws://'+location.host)
+ socket=new WebSocket(backend.replace(/^http/, 'ws'))
  socket.onmessage=e=>{
    const {type,payload}=JSON.parse(e.data)
    if(type==='status')return update(payload)
@@ -316,6 +326,11 @@ $('status').onclick=connection
 $('q').oninput=()=>{document.querySelector('.split').classList.remove('reading');render()}
 $('sort').onclick=()=>{reverse=!reverse;selected=null;render()}
 if(demo)start({name:'Alex Morgan'})
-else api('auth/me').then(r=>start(r.user)).catch(()=>auth())
+else api('auth/me').then(r=>start(r.user)).catch(err=>{
+ if(hosted && err.message!=='Not signed in'){
+   show('Server unavailable','<p>Check the backend connection and HTTPS certificate, then reload.</p><button id="retry">Retry</button>',true)
+   $('retry').onclick=()=>location.reload()
+ }else auth()
+})
 
 

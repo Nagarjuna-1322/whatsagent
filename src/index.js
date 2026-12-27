@@ -21,7 +21,13 @@ process.on('unhandledRejection', (reason) => {
 
 async function main() {
   const agentManager = new AgentManager();
-  createServer(agentManager, process.env.PORT || 3847);
+  const server = createServer(agentManager);
+  agentManager.restore();
+  process.once('SIGTERM', async () => {
+    server.close();
+    await agentManager.shutdown();
+    process.exit(0);
+  });
 }
 
 main().catch((err) => {

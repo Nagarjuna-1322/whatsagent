@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const DATA_DIR = path.join(process.env.WA_TEST_DATA || path.join(__dirname, '..', 'data'));
+const DATA_DIR = path.join(process.env.WA_TEST_DATA || process.env.WA_DATA_DIR || path.join(__dirname, '..', 'data'));
 const USERS_PATH = path.join(DATA_DIR, 'users.json');
 const SECRET_PATH = path.join(DATA_DIR, 'auth-secret.txt');
 
