@@ -84,7 +84,7 @@ function createServer(agentManager, port = process.env.PORT || 3847) {
     const verifier = new OAuth2Client();
     app.post('/api/auth/google', async (req, res) => {
       if (req.headers.origin !== process.env.WA_PRODUCTION_ORIGIN) return res.sendStatus(403);
-      const { credential, password } = req.body || {};
+      const { credential } = req.body || {};
       if (typeof credential !== 'string' || credential.length > 8192) return res.sendStatus(400);
       let identity;
       try {
@@ -94,16 +94,12 @@ function createServer(agentManager, port = process.env.PORT || 3847) {
         return res.status(401).json({error:'Google verification failed. Please try again.'});
       }
       try {
-        const user = auth.googleUser(identity, password);
-        if (!user) {
-          if (password === undefined && identity.email_verified === true)
-            return res.json({linkRequired:true, email:identity.email});
-          return res.status(401).json({error:'Check the owner password or use the previously linked Google account.'});
-        }
+        const user = auth.googleUser(identity);
+        if (!user) return res.status(401).json({error:'Use a verified Google account.'});
         setSessionCookie(res,user);
         res.json({user});
       } catch {
-        res.status(500).json({error:'Could not access the owner account.'});
+        res.status(500).json({error:'Could not open your inbox.'});
       }
     });
   }

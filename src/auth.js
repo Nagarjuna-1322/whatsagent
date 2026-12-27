@@ -115,16 +115,23 @@ function loginUser({ email, password }) {
   return sanitizeUser(user);
 }
 
-function googleUser(identity, password) {
-  if (!identity?.sub || identity.email_verified !== true) return null;
+function googleUser(identity) {
+  if (identity?.email_verified !== true || typeof identity.sub !== 'string' ||
+      !identity.sub.trim() || typeof identity.email !== 'string' || !identity.email.trim()) return null;
   const users = readUsers();
-  const owner = users.find(u => u.email === 'owner@whatsagent.invalid');
-  if (!owner) return null;
-  if (owner.googleSubject) return owner.googleSubject === identity.sub ? sanitizeUser(owner) : null;
-  if (typeof password !== 'string' || !verifyPassword(password, owner.passwordHash)) return null;
-  owner.googleSubject = identity.sub;
+  // Never inherit an existing password account or its old Google link.
+  const existing = users.find(u => u.googleLoginId === identity.sub);
+  if (existing) return sanitizeUser(existing);
+  const user = {
+    id: 'u_' + crypto.randomBytes(8).toString('hex'),
+    googleLoginId: identity.sub,
+    name: String(identity.name || identity.email).slice(0, 80),
+    email: identity.email,
+    createdAt: new Date().toISOString()
+  };
+  users.push(user);
   writeUsers(users);
-  return sanitizeUser(owner);
+  return sanitizeUser(user);
 }
 
 function getUserById(id) {

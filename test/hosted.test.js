@@ -75,14 +75,54 @@ test('hosted browser uses the virtual display without disabling its sandbox',()=
   } finally { delete process.env.WA_VIRTUAL_DISPLAY }
 })
 
-test('only a verified Google subject linked by the owner can return without a password',()=>{
-  const password='fake-test-password'
-  const owner=auth.registerUser({name:'Owner',email:'owner@whatsagent.invalid',password})
-  const google={sub:'test-id',email_verified:true}
-  assert.equal(auth.googleUser({...google,email_verified:false},password),null)
-  assert.equal(auth.googleUser(google),null)
-  assert.equal(auth.googleUser(google,'wrong'),null)
-  assert.equal(auth.googleUser(google,password).id,owner.id)
-  assert.equal(auth.googleUser(google).id,owner.id)
-  assert.equal(auth.googleUser({...google,sub:'other'},password),null)
+test('verified Google users get separate persistent inboxes without inheriting the owner',()=>{
+  const owner=auth.registerUser({name:'Owner',email:'owner@whatsagent.invalid',password:'fake-test-password'})
+  const google={sub:'test-id',email_verified:true,email:owner.email}
+  assert.equal(auth.googleUser({...google,email_verified:false}),null)
+  assert.equal(auth.googleUser({...google,sub:''}),null)
+  const first=auth.googleUser(google)
+  const second=auth.googleUser({...google,sub:'other'})
+  assert.notEqual(first.id,owner.id)
+  assert.notEqual(first.id,second.id)
+  assert.equal(auth.googleUser({...google,email:'changed@example.org'}).id,first.id)
+  const store=require('../src/store')
+  store.addMessage(first.id,{id:'one',text:'private',category:'personal'})
+  assert.equal(store.getStore(second.id).messages.length,0)
+  assert.equal(store.getStore(owner.id).messages.length,0)
+  assert.equal(store.getStore(first.id).messages.length,1)
+})
+
+test('Google endpoint creates a session directly and rejects a bad token',async t=>{
+  const {OAuth2Client}=require('google-auth-library')
+  process.env.WA_PRODUCTION_ORIGIN=origin
+  process.env.WA_GOOGLE_CLIENT_ID='test-client'
+  t.after(()=>{
+    delete process.env.WA_PRODUCTION_ORIGIN
+    delete process.env.WA_GOOGLE_CLIENT_ID
+  })
+  t.mock.method(OAuth2Client.prototype,'verifyIdToken',async ({idToken,audience})=>{
+    if(idToken!=='valid'||audience!=='test-client')throw Error('invalid')
+    return {getPayload:()=>({sub:'endpoint-test',email:'person@example.org',email_verified:true})}
+  })
+  const server=createServer(new AgentManager(),0)
+  await once(server,'listening')
+  t.after(()=>server.close())
+  const login=credential=>new Promise((resolve,reject)=>{
+    const req=require('node:http').request({
+      hostname:'127.0.0.1',port:server.address().port,path:'/api/auth/google',method:'POST',
+      headers:{host:'192.0.2.1',origin,'x-forwarded-proto':'https','content-type':'application/json'}
+    },res=>{
+      let body=''
+      res.on('data',chunk=>body+=chunk)
+      res.on('end',()=>resolve({status:res.statusCode,cookie:res.headers['set-cookie'],body:JSON.parse(body)}))
+    })
+    req.on('error',reject)
+    req.end(JSON.stringify({credential}))
+  })
+  assert.equal((await login('invalid')).status,401)
+  const first=await login('valid')
+  assert.equal(first.status,200)
+  assert.match(first.cookie[0],/^__Host-wa_session=/)
+  assert.equal(first.body.user.email,'person@example.org')
+  assert.equal((await login('valid')).body.user.id,first.body.user.id)
 })

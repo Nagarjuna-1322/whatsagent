@@ -80,25 +80,17 @@ async function signedIn(user){
 }
 async function googleLogin({credential}){
  const result=await api('auth/google','POST',{credential})
- if(!result.linkRequired)return signedIn(result.user)
- show('Link Google account','<p>Enter the owner password once to link <strong>'+esc(result.email)+'</strong> to your private inbox.</p><form id="linkGoogle"><label>Owner password<input type="password" name="password" autocomplete="current-password" required></label><button class="primary">Link and sign in</button></form><button id="cancelLink">Back to sign in</button>',true)
- $('cancelLink').onclick=()=>location.reload()
- $('linkGoogle').onsubmit=async e=>{
-   e.preventDefault()
-   const password=new FormData(e.target).get('password')
-   const data=await api('auth/google','POST',{credential,password})
-   await signedIn(data.user)
- }
+ await signedIn(result.user)
 }
 function auth(register=false){
  show('',`<div class="brand"><span class="logo">${icon('logo')}</span>WhatsAgent</div>
  <h2>${register?'Create a local account':'Welcome back'}</h2>
- <p>${hosted?'Sign in with your server account.':'Organize your WhatsApp messages on this computer.'}</p>
+ <p>${hosted?'Sign in to your private inbox.':'Organize your WhatsApp messages on this computer.'}</p>
+ <div id="googleLogin"></div>
  <form id="auth">${register?'<label>Name<input name="name" required minlength="2" maxlength="80" autocomplete="name"></label>':''}
  <label>Email<input name="email" type="email" required autocomplete="username"></label>
  <label>Password<input name="password" type="password" required minlength="${register?8:6}" autocomplete="${register?'new':'current'}-password"></label>
  <button class="primary">${register?'Create account':'Sign in'}</button></form>
- <div id="googleLogin"></div>
  <button id="switch" ${hosted?'hidden':''}>${register?'Sign in instead':'Create local account'}</button>
  <button class="outline" id="demo">Explore sample inbox ${icon('arrow')}</button>`,true)
  const client=document.querySelector('meta[name="google-client"]')?.content
