@@ -74,7 +74,7 @@ server {
   proxy_set_header Upgrade $http_upgrade;
   proxy_set_header Connection $wa_connection;
   proxy_read_timeout 90s;
-  location = /api/auth/login {
+  location ~* ^/api/auth/(login|google)/?$ {
     limit_req zone=signin burst=5 nodelay;
     limit_req_status 429;
     proxy_pass http://127.0.0.1:3847;

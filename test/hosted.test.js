@@ -74,3 +74,15 @@ test('hosted browser uses the virtual display without disabling its sandbox',()=
     assert(!options.args.includes('--no-sandbox'))
   } finally { delete process.env.WA_VIRTUAL_DISPLAY }
 })
+
+test('only a verified Google subject linked by the owner can return without a password',()=>{
+  const password='fake-test-password'
+  const owner=auth.registerUser({name:'Owner',email:'owner@whatsagent.invalid',password})
+  const google={sub:'test-id',email_verified:true}
+  assert.equal(auth.googleUser({...google,email_verified:false},password),null)
+  assert.equal(auth.googleUser(google),null)
+  assert.equal(auth.googleUser(google,'wrong'),null)
+  assert.equal(auth.googleUser(google,password).id,owner.id)
+  assert.equal(auth.googleUser(google).id,owner.id)
+  assert.equal(auth.googleUser({...google,sub:'other'},password),null)
+})

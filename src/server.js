@@ -18,6 +18,7 @@ function createServer(agentManager, port = process.env.PORT || 3847) {
   const frontends = new Set();
   if (hosted) {
     frontends.add(httpsOrigin(process.env.WA_FRONTEND_ORIGIN));
+    if (process.env.WA_PRODUCTION_ORIGIN) frontends.add(httpsOrigin(process.env.WA_PRODUCTION_ORIGIN));
     if (process.env.WA_DEPLOYMENT_ORIGIN) frontends.add(httpsOrigin(process.env.WA_DEPLOYMENT_ORIGIN));
   }
   const COOKIE_NAME = hosted ? '__Host-wa_session' : 'wa_session';
@@ -76,6 +77,35 @@ function createServer(agentManager, port = process.env.PORT || 3847) {
       'Set-Cookie',
       `${COOKIE_NAME}=${encodeURIComponent(token)}; ${cookieFlags}; Max-Age=${7 * 24 * 3600}`
     );
+  }
+
+  if (hosted && process.env.WA_GOOGLE_CLIENT_ID && process.env.WA_PRODUCTION_ORIGIN) {
+    const { OAuth2Client } = require('google-auth-library');
+    const verifier = new OAuth2Client();
+    app.post('/api/auth/google', async (req, res) => {
+      if (req.headers.origin !== process.env.WA_PRODUCTION_ORIGIN) return res.sendStatus(403);
+      const { credential, password } = req.body || {};
+      if (typeof credential !== 'string' || credential.length > 8192) return res.sendStatus(400);
+      let identity;
+      try {
+        const ticket = await verifier.verifyIdToken({idToken:credential, audience:process.env.WA_GOOGLE_CLIENT_ID});
+        identity = ticket.getPayload();
+      } catch {
+        return res.status(401).json({error:'Google verification failed. Please try again.'});
+      }
+      try {
+        const user = auth.googleUser(identity, password);
+        if (!user) {
+          if (password === undefined && identity.email_verified === true)
+            return res.json({linkRequired:true, email:identity.email});
+          return res.status(401).json({error:'Check the owner password or use the previously linked Google account.'});
+        }
+        setSessionCookie(res,user);
+        res.json({user});
+      } catch {
+        res.status(500).json({error:'Could not access the owner account.'});
+      }
+    });
   }
 
   // --- Auth Routes ---

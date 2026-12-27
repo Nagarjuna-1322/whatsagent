@@ -29,5 +29,11 @@ The installer replaces the default Nginx site and uses port 80 for certificate v
 ## Operations
 
 - Run npm test after npm ci with PUPPETEER_SKIP_DOWNLOAD=true on your development machine. On EC2 inspect sudo systemctl status whatsagent nginx and sudo journalctl -u whatsagent. Back up encrypted storage before updates. Keep Chromium and Debian patched. Restart with sudo systemctl restart whatsagent. The worker reopens previously linked profiles. A revoked or stale session requires linking again.
-- A direct upload avoids GIT_CLONE_FAILED. Native builds need WA_BACKEND_ORIGIN set in the corresponding Amplify environment and access to the GitHub repository. Do not publish credentials as frontend variables. Never trust a wildcard preview origin. Configure a separate backend and exact origin before production. Pushing main can publish immediately.
+- A direct upload avoids GIT_CLONE_FAILED. Native builds need WA_BACKEND_ORIGIN set in the corresponding Amplify environment and access to the GitHub repository. Do not publish credentials as frontend variables. Never trust a wildcard preview origin. Production shares the same private owner inbox when configured on this worker. Pushing main can publish immediately.
 - Before releasing the IP, remove the frontend pointing to it. Otherwise the address may be reused. Terminate the preview stack when finished. Its root volume survives termination to protect messages and continues to incur storage charges. Review and delete it separately after backup. Remove temporary management resources and the dedicated SSH key when no longer needed.
+
+## Production Google login
+
+On the worker set WA_PRODUCTION_ORIGIN to the exact HTTPS site origin and WA_GOOGLE_CLIENT_ID to a Google Web OAuth client ID in /etc/whatsagent.env. Restart whatsagent. Configure the same ID and the production WA_FRONTEND_ORIGIN and WA_BACKEND_ORIGIN at build time. Register the stable production site under Authorized JavaScript origins in Google Auth Platform. No Google secret belongs in this build.
+
+Google Identity Services returns a signed ID token. The worker checks it with Google's library and requires the password of owner@whatsagent.invalid to bind the first verified subject. Other subjects cannot replace it. Password login remains available. The preview and production environments share the existing WhatsApp worker and data. Keep both frontend deployments under trusted control and do not delete the original EC2 stack while production uses it.

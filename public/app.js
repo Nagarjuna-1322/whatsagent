@@ -67,6 +67,29 @@ async function api(path,method='GET',body){
  return result
 }
 window.addEventListener('unhandledrejection',e=>notice(e.reason.message))
+async function signedIn(user){
+ if(hosted){
+   try { await api('auth/me') }
+   catch {
+     show('Session unavailable','<p>Your browser could not keep the session. Sign in directly on your server.</p><a id="direct">Open WhatsAgent</a>')
+     $('direct').href=backend
+     return
+   }
+ }
+ await start(user)
+}
+async function googleLogin({credential}){
+ const result=await api('auth/google','POST',{credential})
+ if(!result.linkRequired)return signedIn(result.user)
+ show('Link Google account','<p>Enter the owner password once to link <strong>'+esc(result.email)+'</strong> to your private inbox.</p><form id="linkGoogle"><label>Owner password<input type="password" name="password" autocomplete="current-password" required></label><button class="primary">Link and sign in</button></form><button id="cancelLink">Back to sign in</button>',true)
+ $('cancelLink').onclick=()=>location.reload()
+ $('linkGoogle').onsubmit=async e=>{
+   e.preventDefault()
+   const password=new FormData(e.target).get('password')
+   const data=await api('auth/google','POST',{credential,password})
+   await signedIn(data.user)
+ }
+}
 function auth(register=false){
  show('',`<div class="brand"><span class="logo">${icon('logo')}</span>WhatsAgent</div>
  <h2>${register?'Create a local account':'Welcome back'}</h2>
@@ -75,8 +98,20 @@ function auth(register=false){
  <label>Email<input name="email" type="email" required autocomplete="username"></label>
  <label>Password<input name="password" type="password" required minlength="${register?8:6}" autocomplete="${register?'new':'current'}-password"></label>
  <button class="primary">${register?'Create account':'Sign in'}</button></form>
+ <div id="googleLogin"></div>
  <button id="switch" ${hosted?'hidden':''}>${register?'Sign in instead':'Create local account'}</button>
  <button class="outline" id="demo">Explore sample inbox ${icon('arrow')}</button>`,true)
+ const client=document.querySelector('meta[name="google-client"]')?.content
+ if(client){
+   const script=document.createElement('script')
+   script.src='https://accounts.google.com/gsi/client'
+   script.onload=()=>{
+     google.accounts.id.initialize({client_id:client,callback:googleLogin})
+     google.accounts.id.renderButton($('googleLogin'),{theme:'outline',size:'large',text:'signin_with'})
+   }
+   script.onerror=()=>notice('Google sign-in unavailable. Use your password.')
+   document.head.append(script)
+ }
  $('demo').onclick=()=>{location.hash='demo';location.reload()}
  $('switch').onclick=()=>auth(!register)
  $('auth').onsubmit=async e=>{
@@ -85,15 +120,7 @@ function auth(register=false){
    btn.disabled=true
    try {
      const data=await api('auth/'+(register?'register':'login'),'POST',Object.fromEntries(new FormData(e.target)))
-     if(hosted){
-       try { await api('auth/me') }
-       catch {
-         show('Session unavailable','<p>Your browser could not keep the session. Sign in directly on your server.</p><a id="direct">Open WhatsAgent</a>')
-         $('direct').href=backend
-         return
-       }
-     }
-     await start(data.user)
+     await signedIn(data.user)
    } finally {btn.disabled=false}
  }
 }

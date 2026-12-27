@@ -115,6 +115,18 @@ function loginUser({ email, password }) {
   return sanitizeUser(user);
 }
 
+function googleUser(identity, password) {
+  if (!identity?.sub || identity.email_verified !== true) return null;
+  const users = readUsers();
+  const owner = users.find(u => u.email === 'owner@whatsagent.invalid');
+  if (!owner) return null;
+  if (owner.googleSubject) return owner.googleSubject === identity.sub ? sanitizeUser(owner) : null;
+  if (typeof password !== 'string' || !verifyPassword(password, owner.passwordHash)) return null;
+  owner.googleSubject = identity.sub;
+  writeUsers(users);
+  return sanitizeUser(owner);
+}
+
 function getUserById(id) {
   const users = readUsers();
   const user = users.find((u) => u.id === id);
@@ -153,6 +165,7 @@ function parseCookies(cookieHeader) {
 }
 
 module.exports = {
+  googleUser,
   registerUser,
   loginUser,
   getUserById,
