@@ -16,7 +16,8 @@ install -d /opt/whatsagent
 cp -r src public package.json package-lock.json /opt/whatsagent/
 install -D aws/owner.js /opt/whatsagent/aws/owner.js
 cd /opt/whatsagent
-npm ci --ignore-scripts --omit=dev
+npm install --prefix /opt/whatsagent-runtime --ignore-scripts --no-audit --no-fund node-linux-x64@24
+PATH=/opt/whatsagent-runtime/node_modules/node-linux-x64/bin:$PATH npm ci --ignore-scripts --omit=dev
 cat >/etc/whatsagent.env <<EOF
 WA_BACKEND_ORIGIN=https://$ip
 WA_FRONTEND_ORIGIN=$frontend
@@ -33,7 +34,7 @@ Wants=network-online.target
 User=whatsagent
 WorkingDirectory=/var/lib/whatsagent
 EnvironmentFile=/etc/whatsagent.env
-ExecStart=/usr/bin/xvfb-run -a /usr/bin/node /opt/whatsagent/src/index.js
+ExecStart=/usr/bin/xvfb-run -a /opt/whatsagent-runtime/node_modules/node-linux-x64/bin/node /opt/whatsagent/src/index.js
 UMask=0077
 Restart=always
 RestartSec=5
