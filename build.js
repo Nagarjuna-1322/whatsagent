@@ -22,7 +22,7 @@ if (google) assert(/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(googl
 const gis = 'https://accounts.google.com';
 const policy = "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src "
   + origin + ' ' + origin.replace('https:', 'wss:') +
-  (google ? ' ' + gis + '; script-src \'self\' ' + gis + '/gsi/client; frame-src ' + gis + '; style-src \'self\' ' + gis : '');
+  (google ? ' ' + gis + '; script-src \'self\' ' + gis + '/gsi/client; frame-src ' + gis + '; style-src \'self\' \'unsafe-inline\' ' + gis : '');
 fs.writeFileSync('dist/index.html', html.replace('<head>', '<head>' +
   (google ? '<meta name="google-client" content="' + google + '">' : '') +
   (frontend ? '<meta name="frontend" content="' + frontend + '">' : '') + '<meta name="backend" content="' + origin +
