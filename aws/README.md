@@ -1,6 +1,6 @@
 # Live WhatsAgent on AWS
 
-Amplify Gen 3 hosts the browser files. Its hosting service does not accept WebSocket upgrades. A single Debian EC2 instance runs Node, Chromium, Nginx and the real WhatsApp Web connector. Do not run multiple writers on the same account files or browser profile.
+Amplify Gen 3 hosts the browser files. Its hosting service does not accept WebSocket upgrades. A single Debian EC2 instance runs Node, Chromium on a private virtual display, Nginx and the real WhatsApp Web connector. Do not run multiple writers on the same account files or browser profile.
 
 ## Preview only
 

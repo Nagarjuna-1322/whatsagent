@@ -48,7 +48,8 @@ class WhatsAppAgent extends EventEmitter {
         dataPath: AUTH_DIR
       }),
       puppeteer: {
-        headless: true,
+        // WhatsApp Web rejects headless Chromium on the Debian host.
+        headless: process.env.WA_VIRTUAL_DISPLAY !== '1',
         executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || [
           'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
           'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
@@ -152,7 +153,7 @@ class WhatsAppAgent extends EventEmitter {
       if (this.destroyed) return;
       this.status = 'disconnected';
       this.lastQrDataUrl = null;
-      console.error(`[WhatsAgent:${this.userId}] Failed to initialize:`, err.message);
+      console.error(`[WhatsAgent:${this.userId}] Failed to initialize:`, err.message || String(err));
       this.emit('status', this.getStatusPayload());
     }
   }

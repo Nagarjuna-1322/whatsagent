@@ -8,7 +8,7 @@ after(()=>fs.rmSync(dir,{recursive:true,force:true}))
 process.env.WA_DATA_DIR=dir
 process.env.WA_BACKEND_ORIGIN='https://192.0.2.1'
 const origin=process.env.WA_FRONTEND_ORIGIN='https://preview.example.org'
-const {AgentManager}=require('../src/whatsapp-agent')
+const {AgentManager, WhatsAppAgent}=require('../src/whatsapp-agent')
 const {createServer}=require('../src/server')
 const auth=require('../src/auth')
 
@@ -61,4 +61,13 @@ test('only linked profiles restore, shutdown never unlinks',async()=>{
   manager.agents.set(id,{client:{pupBrowser:{},destroy(){closed=true}}})
   await manager.shutdown()
   assert(closed && fs.existsSync(path.join(profile,'linked')))
+})
+
+test('hosted browser uses the virtual display without disabling its sandbox',()=>{
+  process.env.WA_VIRTUAL_DISPLAY='1'
+  try {
+    const options=new WhatsAppAgent('test').client.options.puppeteer
+    assert.equal(options.headless,false)
+    assert(!options.args.includes('--no-sandbox'))
+  } finally { delete process.env.WA_VIRTUAL_DISPLAY }
 })

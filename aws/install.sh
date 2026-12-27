@@ -7,7 +7,7 @@ frontend=$2
 [[ $EUID == 0 && $ip =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ && $frontend =~ ^https://[a-z0-9.-]+$ ]] || exit 2
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y cron chromium nginx nodejs npm python3-venv ca-certificates
+apt-get install -y cron chromium xvfb xauth nginx nodejs npm python3-venv ca-certificates
 python3 -m venv /opt/certbot
 /opt/certbot/bin/pip install 'certbot>=5.4,<7'
 id whatsagent >/dev/null 2>&1 || useradd --system --home-dir /var/lib/whatsagent --shell /usr/sbin/nologin whatsagent
@@ -21,6 +21,7 @@ cat >/etc/whatsagent.env <<EOF
 WA_BACKEND_ORIGIN=https://$ip
 WA_FRONTEND_ORIGIN=$frontend
 WA_DATA_DIR=/var/lib/whatsagent
+WA_VIRTUAL_DISPLAY=1
 PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 EOF
 cat >/etc/systemd/system/whatsagent.service <<'EOF'
@@ -32,11 +33,11 @@ Wants=network-online.target
 User=whatsagent
 WorkingDirectory=/var/lib/whatsagent
 EnvironmentFile=/etc/whatsagent.env
-ExecStart=/usr/bin/node /opt/whatsagent/src/index.js
+ExecStart=/usr/bin/xvfb-run -a /usr/bin/node /opt/whatsagent/src/index.js
 UMask=0077
 Restart=always
 RestartSec=5
-KillMode=mixed
+KillMode=control-group
 TimeoutStopSec=45
 PrivateTmp=true
 ProtectSystem=strict
